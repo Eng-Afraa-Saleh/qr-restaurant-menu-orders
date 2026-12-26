@@ -9,7 +9,7 @@ class SettingSeeder extends Seeder
 {
     public function run(): void
     {
-        Setting::query()->updateOrCreate(
+        Setting::query()->firstOrCreate(
             ['id' => 1],
             [
                 'restaurant_name_ar' => (string) env('SEED_RESTAURANT_NAME_AR', 'مطعم الذوق الأصيل'),
@@ -24,7 +24,7 @@ class SettingSeeder extends Seeder
                 'tax_rate' => 0.00,
                 'service_charge_enabled' => false,
                 'service_charge_rate' => 0.00,
-                'server_base_url' => (string) env('FRONTEND_URL', 'http://192.168.1.50:5173'),
+                'server_base_url' => (string) env('FRONTEND_URL', 'http://127.0.0.1:3000'),
                 'invoice_footer_ar' => 'شكراً لزيارتكم، نتمنى لكم وجبة شهية.',
                 'invoice_footer_en' => 'Thank you for visiting. Enjoy your meal.',
             ]
