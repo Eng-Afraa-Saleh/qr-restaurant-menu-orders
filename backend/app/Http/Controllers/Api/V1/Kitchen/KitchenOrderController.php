@@ -131,7 +131,10 @@ class KitchenOrderController extends Controller
             ]);
 
             DB::afterCommit(function () use ($locked): void {
-                event(new OrderStatusUpdated($locked));
+                SafeBroadcast::run(
+                    fn () => event(new OrderStatusUpdated($locked)),
+                    OrderStatusUpdated::class
+                );
             });
 
             return $locked;
