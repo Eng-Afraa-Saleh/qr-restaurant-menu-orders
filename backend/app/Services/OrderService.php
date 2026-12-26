@@ -13,6 +13,7 @@ use App\Models\OrderStatusLog;
 use App\Models\RestaurantTable;
 use App\Models\Setting;
 use App\Models\TableSession;
+use App\Support\SafeBroadcast;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
