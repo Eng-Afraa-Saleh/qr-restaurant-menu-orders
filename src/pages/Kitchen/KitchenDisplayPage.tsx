@@ -17,7 +17,12 @@ import { kitchenApi, type KitchenOrdersResponse } from '../../api/endpoints';
 import { useAuth } from '../../context/AuthContext';
 import { setAppLocale } from '../../i18n';
 import { createEchoClient } from '../../lib/reverb';
-import { playNewOrderChime, unlockKitchenAudio } from '../../lib/soundAlert';
+import {
+  getKitchenSoundPreference,
+  playNewOrderChime,
+  setKitchenSoundPreference,
+  unlockKitchenAudio,
+} from '../../lib/soundAlert';
 import type { OrderRecord, OrderStatus } from '../../types/api';
 
 type KitchenFilter = 'active' | 'today' | OrderStatus;
@@ -72,7 +77,7 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(getKitchenSoundPreference);
   const soundEnabledRef = useRef(false);
   soundEnabledRef.current = soundEnabled;
 
@@ -153,8 +158,10 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
 
     const handleConnectionState = (state?: { current?: string }) => {
       const connected = (state?.current ?? pusherConnection?.state) === 'connected';
-      setLiveConnected(connected);
-      if (connected) {
+      if (!connected) {
+        setLiveConnected(false);
+      } else {
+        // A connected socket is not enough; private-channel authorization must also succeed.
         void loadOrders(filterRef.current);
       }
     };
@@ -165,6 +172,15 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
     }
 
     const channel = echo.private('kitchen.orders');
+
+    channel.subscribed(() => {
+      setLiveConnected(true);
+      // Reconcile orders submitted while this screen was disconnected.
+      void loadOrders(filterRef.current);
+    });
+    channel.error(() => {
+      setLiveConnected(false);
+    });
 
     channel.listen('.order.created', (payload: { order?: OrderRecord }) => {
       if (!payload?.order) return;
@@ -219,14 +235,45 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
     };
   }, [loadOrders]);
 
+  // Persist the opt-in. After a reload, browsers require the first user gesture
+  // before Web Audio can resume; queue any incoming chime until that happens.
+  useEffect(() => {
+    if (!soundEnabled) return;
+
+    let active = true;
+    const tryUnlock = () => {
+      void unlockKitchenAudio().then((unlocked) => {
+        if (unlocked && active) {
+          window.removeEventListener('pointerdown', tryUnlock);
+          window.removeEventListener('keydown', tryUnlock);
+          window.removeEventListener('touchstart', tryUnlock);
+        }
+      });
+    };
+
+    tryUnlock();
+    window.addEventListener('pointerdown', tryUnlock);
+    window.addEventListener('keydown', tryUnlock);
+    window.addEventListener('touchstart', tryUnlock);
+
+    return () => {
+      active = false;
+      window.removeEventListener('pointerdown', tryUnlock);
+      window.removeEventListener('keydown', tryUnlock);
+      window.removeEventListener('touchstart', tryUnlock);
+    };
+  }, [soundEnabled]);
+
   const handleToggleSound = async () => {
     if (!soundEnabled) {
       const unlocked = await unlockKitchenAudio();
       if (unlocked) {
+        setKitchenSoundPreference(true);
         setSoundEnabled(true);
         playNewOrderChime();
       }
     } else {
+      setKitchenSoundPreference(false);
       setSoundEnabled(false);
     }
   };
@@ -234,6 +281,7 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
   const handleTestSound = async () => {
     const unlocked = await unlockKitchenAudio();
     if (unlocked) {
+      setKitchenSoundPreference(true);
       setSoundEnabled(true);
       playNewOrderChime();
     }
