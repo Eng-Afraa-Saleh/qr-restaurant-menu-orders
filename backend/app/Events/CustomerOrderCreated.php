@@ -16,7 +16,7 @@ class CustomerOrderCreated implements ShouldBroadcastNow
 
     public function __construct(public Order $order)
     {
-        $this->order->loadMissing('table:id,qr_token');
+        $this->order->load('table:id,qr_token');
     }
 
     /** @return array<int, Channel> */
