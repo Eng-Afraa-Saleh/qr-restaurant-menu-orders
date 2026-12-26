@@ -34,6 +34,9 @@ jobs:
   backend:
     name: Laravel tests
     runs-on: ubuntu-latest
+    env:
+      # CI validates event registration without requiring live Reverb credentials.
+      BROADCAST_CONNECTION: log
     defaults:
       run:
         working-directory: backend
