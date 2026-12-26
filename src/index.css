@@ -1,0 +1,84 @@
+@import "@fontsource/ibm-plex-sans-arabic/400.css";
+@import "@fontsource/ibm-plex-sans-arabic/500.css";
+@import "@fontsource/ibm-plex-sans-arabic/600.css";
+@import "@fontsource/ibm-plex-sans-arabic/700.css";
+@import "@fontsource/dm-sans/400.css";
+@import "@fontsource/dm-sans/500.css";
+@import "@fontsource/dm-sans/600.css";
+@import "@fontsource/dm-sans/700.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+@import "@fontsource/ibm-plex-mono/600.css";
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-canvas: #f7f5f2;
+  --color-surface: #ffffff;
+  --color-surface-muted: #f0ece6;
+  --color-line: #e4ded5;
+  --color-line-strong: #d4ccc0;
+  --color-ink: #1e1c18;
+  --color-ink-muted: #645e54;
+  --color-accent: #2d5a43;
+  --color-accent-hover: #234735;
+  --color-accent-soft: #e8f0ec;
+  --color-danger: #b42318;
+  --color-danger-soft: #fef3f2;
+  --color-warn: #9a5b13;
+  --color-warn-soft: #fef7ec;
+  --font-sans: "IBM Plex Sans Arabic", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "DM Sans", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html[dir="rtl"] body {
+  font-family: "IBM Plex Sans Arabic", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+html[dir="ltr"] body {
+  font-family: "DM Sans", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  margin: 0;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-qr-grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 12mm !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .print-qr-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    border: 1px dashed #9ca3af !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    padding: 8mm !important;
+  }
+}
