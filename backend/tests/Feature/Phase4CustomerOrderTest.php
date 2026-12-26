@@ -17,7 +17,6 @@ class Phase4CustomerOrderTest extends TestCase
     private function seedMenuFixture(): array
     {
         Setting::query()->create([
-            'id' => 1,
             'restaurant_name_ar' => 'مطعم الاختبار',
             'restaurant_name_en' => 'Test Restaurant',
             'currency_code' => 'SAR',
