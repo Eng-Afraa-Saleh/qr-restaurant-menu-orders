@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
+use App\Events\CustomerOrderCreated;
 use App\Events\OrderCreated;
 use App\Events\OrderStatusUpdated;
 use App\Models\Category;
