@@ -4,6 +4,7 @@ namespace App\Events;
 
 use App\Enums\OrderStatus;
 use App\Models\Order;
+use App\Models\RestaurantTable;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
@@ -14,15 +15,19 @@ class CustomerOrderCreated implements ShouldBroadcastNow
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
+    public ?string $tableQrToken;
+
     public function __construct(public Order $order)
     {
-        $this->order->load('table:id,qr_token');
+        $this->tableQrToken = RestaurantTable::query()
+            ->whereKey($order->table_id)
+            ->value('qr_token');
     }
 
     /** @return array<int, Channel> */
     public function broadcastOn(): array
     {
-        $token = $this->order->table?->qr_token;
+        $token = $this->tableQrToken;
 
         return is_string($token) && strlen($token) === 48
             ? [new Channel('table.'.$token)]
