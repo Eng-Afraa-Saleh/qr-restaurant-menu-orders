@@ -46,6 +46,11 @@ class RestaurantDataObserver
             return;
         }
 
-        event(new RestaurantDataChanged($entity, $action, $model->getKey()));
+        DB::afterCommit(function () use ($entity, $action, $model): void {
+            SafeBroadcast::run(
+                fn () => event(new RestaurantDataChanged($entity, $action, $model->getKey())),
+                RestaurantDataChanged::class
+            );
+        });
     }
 }
