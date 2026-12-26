@@ -116,6 +116,9 @@ export function CustomerMenuPage({ qrToken }: CustomerMenuPageProps) {
       void loadMenuAndSession();
     });
 
+    const handleOnline = () => void loadMenuAndSession();
+    window.addEventListener('online', handleOnline);
+
     channel.listen(
       '.order.status_updated',
       (payload: {
@@ -149,6 +152,7 @@ export function CustomerMenuPage({ qrToken }: CustomerMenuPageProps) {
     );
 
     return () => {
+      window.removeEventListener('online', handleOnline);
       echo.leave(channelName);
       echo.leave('menu.updates');
       echo.disconnect();

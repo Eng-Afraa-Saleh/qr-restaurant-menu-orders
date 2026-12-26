@@ -58,14 +58,19 @@ function AdminShell() {
     if (!echo) return;
 
     const channel = echo.private('admin.data');
-    channel.listen('.restaurant.data_changed', (payload: { entity?: string }) => {
+    const notifyViews = (payload?: { entity?: string }) => {
       window.dispatchEvent(new CustomEvent('restaurant:data-changed', { detail: payload }));
       if (payload?.entity === 'setting') {
         void adminApi.getSettings().then(setSettings).catch(() => undefined);
       }
-    });
+    };
+    channel.listen('.restaurant.data_changed', notifyViews);
+
+    const handleOnline = () => notifyViews();
+    window.addEventListener('online', handleOnline);
 
     return () => {
+      window.removeEventListener('online', handleOnline);
       echo.leave('admin.data');
       echo.disconnect();
     };

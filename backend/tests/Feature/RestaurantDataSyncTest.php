@@ -1,12 +1,12 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Events\\RestaurantDataChanged;
-use App\\Models\\Category;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Facades\\Event;
-use Tests\\TestCase;
+use App\Events\RestaurantDataChanged;
+use App\Models\Category;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
+use Tests\TestCase;
 
 class RestaurantDataSyncTest extends TestCase
 {
@@ -35,14 +35,13 @@ class RestaurantDataSyncTest extends TestCase
         $event = new RestaurantDataChanged('menu_item', 'updated', 12);
         $channels = $event->broadcastOn();
         $names = array_map(fn ($channel) => $channel->name, $channels);
+        $payload = $event->broadcastWith();
 
         $this->assertContains('private-admin.data', $names);
         $this->assertContains('menu.updates', $names);
-        $this->assertSame([
-            'entity' => 'menu_item',
-            'action' => 'updated',
-            'id' => 12,
-            'occurred_at' => $event->broadcastWith()['occurred_at'],
-        ], $event->broadcastWith());
+        $this->assertSame('menu_item', $payload['entity']);
+        $this->assertSame('updated', $payload['action']);
+        $this->assertSame(12, $payload['id']);
+        $this->assertNotEmpty($payload['occurred_at']);
     }
 }
