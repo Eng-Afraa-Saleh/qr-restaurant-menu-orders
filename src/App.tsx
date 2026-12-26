@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { adminApi } from './api/endpoints';
+import { createEchoClient } from './lib/reverb';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { DashboardLayout, type AdminSection } from './layouts/DashboardLayout';
 import { LoginPage } from './pages/LoginPage';
@@ -50,6 +51,25 @@ function AdminShell() {
   const handleSettingsUpdated = useCallback((next: RestaurantSettings) => {
     setSettings(next);
   }, []);
+
+  useEffect(() => {
+    if (user?.role !== 'manager') return;
+    const echo = createEchoClient();
+    if (!echo) return;
+
+    const channel = echo.private('admin.data');
+    channel.listen('.restaurant.data_changed', (payload: { entity?: string }) => {
+      window.dispatchEvent(new CustomEvent('restaurant:data-changed', { detail: payload }));
+      if (payload?.entity === 'setting') {
+        void adminApi.getSettings().then(setSettings).catch(() => undefined);
+      }
+    });
+
+    return () => {
+      echo.leave('admin.data');
+      echo.disconnect();
+    };
+  }, [user]);
 
   useEffect(() => {
     if (user?.role !== 'manager') return;

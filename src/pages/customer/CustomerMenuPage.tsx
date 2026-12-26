@@ -111,6 +111,11 @@ export function CustomerMenuPage({ qrToken }: CustomerMenuPageProps) {
     const channelName = `table.${qrToken.toLowerCase()}`;
     const channel = echo.channel(channelName);
 
+    const menuChannel = echo.channel('menu.updates');
+    menuChannel.listen('.restaurant.data_changed', () => {
+      void loadMenuAndSession();
+    });
+
     channel.listen(
       '.order.status_updated',
       (payload: {
@@ -145,9 +150,10 @@ export function CustomerMenuPage({ qrToken }: CustomerMenuPageProps) {
 
     return () => {
       echo.leave(channelName);
+      echo.leave('menu.updates');
       echo.disconnect();
     };
-  }, [qrToken]);
+  }, [qrToken, loadMenuAndSession]);
 
   const cartLines = useMemo(() => Object.values(cart), [cart]);
   const totalCartQty = useMemo(
