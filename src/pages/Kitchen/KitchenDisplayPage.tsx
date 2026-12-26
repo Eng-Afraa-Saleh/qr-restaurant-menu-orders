@@ -171,7 +171,7 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
     });
 
     return () => {
-      echo.leave('private-kitchen.orders');
+      echo.leave('kitchen.orders');
       echo.disconnect();
     };
   }, [filter, loadOrders]);
