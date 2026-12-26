@@ -85,6 +85,7 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
   const filterRef = useRef(filter);
   filterRef.current = filter;
   const knownOrderIdsRef = useRef(new Set<number>());
+  const receivedOrderEventIdsRef = useRef(new Set<number>());
   const realtimeOrdersRef = useRef(new Map<number, OrderRecord>());
 
   const [liveConnected, setLiveConnected] = useState(false);
@@ -186,8 +187,12 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
       if (!payload?.order) return;
       const incoming = payload.order;
 
-      // Count and insert each order only once, even if the transport redelivers it.
-      if (knownOrderIdsRef.current.has(incoming.id)) return;
+      // Deduplicate event deliveries separately from API-loaded orders. An order
+      // can arrive in the initial API response while its realtime event is in flight.
+      if (receivedOrderEventIdsRef.current.has(incoming.id)) return;
+      receivedOrderEventIdsRef.current.add(incoming.id);
+
+      const alreadyInQueue = knownOrderIdsRef.current.has(incoming.id);
       knownOrderIdsRef.current.add(incoming.id);
       realtimeOrdersRef.current.set(incoming.id, incoming);
 
@@ -202,10 +207,13 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
         ));
       }
 
-      setCounts((prev) => ({
-        ...prev,
-        new: prev.new + 1,
-      }));
+      // API counts may already include the order if its response raced the event.
+      if (!alreadyInQueue) {
+        setCounts((prev) => ({
+          ...prev,
+          new: prev.new + 1,
+        }));
+      }
 
       if (soundEnabledRef.current) {
         playNewOrderChime();
@@ -263,6 +271,18 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
       window.removeEventListener('touchstart', tryUnlock);
     };
   }, [soundEnabled]);
+
+  // Keep the kitchen queue current when Reverb is unavailable or its private
+  // channel cannot be authorized. WebSocket delivery remains the primary path.
+  useEffect(() => {
+    if (liveConnected) return;
+
+    const intervalId = window.setInterval(() => {
+      void loadOrders(filterRef.current);
+    }, 3000);
+
+    return () => window.clearInterval(intervalId);
+  }, [liveConnected, loadOrders]);
 
   const handleToggleSound = async () => {
     if (!soundEnabled) {
