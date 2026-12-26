@@ -51,6 +51,8 @@ jobs:
           coverage: none
       - name: Install Composer dependencies
         run: composer install --prefer-dist --no-progress --no-interaction
+      - name: Prepare Laravel environment
+        run: cp .env.example .env
       - name: Generate application key
         run: php artisan key:generate --force
       - name: Run Laravel tests
