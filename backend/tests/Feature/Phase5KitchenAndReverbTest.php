@@ -36,7 +36,7 @@ class Phase5KitchenAndReverbTest extends TestCase
     private function createSampleOrder(): int
     {
         Setting::query()->firstOrCreate(
-            ['id' => 1],
+            [],
             [
                 'restaurant_name_ar' => 'مطعم',
                 'restaurant_name_en' => 'Restaurant',
