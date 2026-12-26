@@ -2,7 +2,13 @@
 
 namespace App\Providers;
 
+use App\Models\Category;
 use App\Models\Invoice;
+use App\Models\MenuItem;
+use App\Models\RestaurantTable;
+use App\Models\Setting;
+use App\Models\User;
+use App\Observers\RestaurantDataObserver;
 use App\Models\Order;
 use App\Models\TableSession;
 use App\Policies\InvoicePolicy;
@@ -25,6 +31,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Model::shouldBeStrict(! $this->app->isProduction());
+
+        foreach ([Category::class, MenuItem::class, RestaurantTable::class, Setting::class, User::class, TableSession::class, Invoice::class] as $model) {
+            $model::observe(RestaurantDataObserver::class);
+        }
 
         Gate::policy(Order::class, OrderPolicy::class);
         Gate::policy(TableSession::class, TableSessionPolicy::class);
