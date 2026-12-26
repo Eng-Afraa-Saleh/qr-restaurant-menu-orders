@@ -37,3 +37,6 @@ Thumbs.db
 *.swp
 # AI Studio internal files
 .aistudio/
+
+# PHPUnit generated cache
+/backend/.phpunit.result.cache
