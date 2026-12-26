@@ -76,13 +76,19 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
   const soundEnabledRef = useRef(false);
   soundEnabledRef.current = soundEnabled;
 
+  // Keep the active filter available to stable realtime callbacks.
+  const filterRef = useRef(filter);
+  filterRef.current = filter;
+  const knownOrderIdsRef = useRef(new Set<number>());
+  const realtimeOrdersRef = useRef(new Map<number, OrderRecord>());
+
   const [liveConnected, setLiveConnected] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
 
   const [cancelTarget, setCancelTarget] = useState<OrderRecord | null>(null);
   const [cancelReason, setCancelReason] = useState('');
 
-  const loadOrders = useCallback(async (targetFilter: KitchenFilter = filter) => {
+  const loadOrders = useCallback(async (targetFilter: KitchenFilter = filterRef.current) => {
     setLoading(true);
     setError(null);
     try {
@@ -91,14 +97,30 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
           ? { scope: targetFilter }
           : { status: targetFilter };
       const res = await kitchenApi.getOrders(params);
-      setOrders(res.data);
+      const fetchedIds = new Set(res.data.map((order) => order.id));
+
+      res.data.forEach((order) => {
+        knownOrderIdsRef.current.add(order.id);
+        realtimeOrdersRef.current.delete(order.id);
+      });
+
+      const pendingRealtimeOrders = Array.from(realtimeOrdersRef.current.values()).filter((order) => {
+        if (fetchedIds.has(order.id)) return false;
+        if (targetFilter === 'today') return true;
+        if (targetFilter === 'active') {
+          return order.status === 'new' || order.status === 'preparing' || order.status === 'ready';
+        }
+        return order.status === targetFilter;
+      });
+
+      setOrders([...pendingRealtimeOrders, ...res.data]);
       setCounts(res.counts);
     } catch (err) {
       setError(extractApiError(err));
     } finally {
       setLoading(false);
     }
-  }, [filter]);
+  }, []);
 
   useEffect(() => {
     void loadOrders(filter);
@@ -110,7 +132,8 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
     return () => window.clearInterval(interval);
   }, []);
 
-  // Connect to local Laravel Reverb WebSocket private channel
+  // Connect to local Laravel Reverb WebSocket private channel.
+  // The authoritative API queue is reconciled on every successful reconnect.
   useEffect(() => {
     const echo = createEchoClient();
     if (!echo) {
@@ -121,21 +144,24 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
     const pusherConnection = (echo.connector as unknown as {
       pusher?: {
         connection?: {
-          bind: (event: string, cb: () => void) => void;
+          bind: (event: string, cb: (state?: { current?: string }) => void) => void;
+          unbind?: (event: string, cb: (state?: { current?: string }) => void) => void;
           state?: string;
         };
       };
     }).pusher?.connection;
 
+    const handleConnectionState = (state?: { current?: string }) => {
+      const connected = (state?.current ?? pusherConnection?.state) === 'connected';
+      setLiveConnected(connected);
+      if (connected) {
+        void loadOrders(filterRef.current);
+      }
+    };
+
     if (pusherConnection) {
-      setLiveConnected(pusherConnection.state === 'connected');
-      pusherConnection.bind('connected', () => {
-        setLiveConnected(true);
-        // Full resync on reconnect to prevent missed updates during Wi-Fi blips
-        void loadOrders(filter);
-      });
-      pusherConnection.bind('disconnected', () => setLiveConnected(false));
-      pusherConnection.bind('error', () => setLiveConnected(false));
+      pusherConnection.bind('state_change', handleConnectionState);
+      handleConnectionState({ current: pusherConnection.state });
     }
 
     const channel = echo.private('kitchen.orders');
@@ -144,16 +170,21 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
       if (!payload?.order) return;
       const incoming = payload.order;
 
-      setOrders((prev) => {
-        // Idempotent merge: ignore duplicate event deliveries
-        if (prev.some((o) => o.id === incoming.id)) {
-          return prev;
-        }
-        if (filter === 'active' || filter === 'today' || filter === incoming.status) {
-          return [incoming, ...prev];
-        }
-        return prev;
-      });
+      // Count and insert each order only once, even if the transport redelivers it.
+      if (knownOrderIdsRef.current.has(incoming.id)) return;
+      knownOrderIdsRef.current.add(incoming.id);
+      realtimeOrdersRef.current.set(incoming.id, incoming);
+
+      const currentFilter = filterRef.current;
+      if (
+        currentFilter === 'today' ||
+        currentFilter === 'active' ||
+        currentFilter === incoming.status
+      ) {
+        setOrders((prev) => (
+          prev.some((order) => order.id === incoming.id) ? prev : [incoming, ...prev]
+        ));
+      }
 
       setCounts((prev) => ({
         ...prev,
@@ -166,15 +197,16 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
     });
 
     channel.listen('.order.status_updated', () => {
-      // Refresh authoritative queue and counters immediately
-      void loadOrders(filter);
+      // Refresh authoritative queue and counters immediately.
+      void loadOrders(filterRef.current);
     });
 
     return () => {
+      pusherConnection?.unbind?.('state_change', handleConnectionState);
       echo.leave('kitchen.orders');
       echo.disconnect();
     };
-  }, [filter, loadOrders]);
+  }, [loadOrders]);
 
   const handleToggleSound = async () => {
     if (!soundEnabled) {
