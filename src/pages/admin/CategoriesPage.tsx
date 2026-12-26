@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useAdminRealtimeRefresh } from '../../hooks/useAdminRealtimeRefresh';
 import { extractApiError } from '../../api/client';
 import { adminApi, type CategoryPayload } from '../../api/endpoints';
 import {
@@ -54,6 +55,8 @@ export function CategoriesPage() {
     }, 200);
     return () => window.clearTimeout(timer);
   }, [search, loadCategories]);
+
+  useAdminRealtimeRefresh(loadCategories);
 
   const openCreate = () => {
     setEditing(null);

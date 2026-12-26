@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { ImagePlus, Pencil, Plus, Search, Trash2, UtensilsCrossed } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useAdminRealtimeRefresh } from '../../hooks/useAdminRealtimeRefresh';
 import { extractApiError, formatMoney } from '../../api/client';
 import { adminApi, type MenuItemPayload } from '../../api/endpoints';
 import {
@@ -81,6 +82,8 @@ export function MenuItemsPage({ currencySymbol }: MenuItemsPageProps) {
       }
     };
   }, [imagePreview]);
+
+  useAdminRealtimeRefresh(loadData);
 
   const openCreate = () => {
     setEditing(null);

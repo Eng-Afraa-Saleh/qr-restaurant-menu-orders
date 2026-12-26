@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { AlertTriangle, Check, Copy, Pencil, Plus, Printer, RefreshCw, Trash2 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useTranslation } from 'react-i18next';
+import { useAdminRealtimeRefresh } from '../../hooks/useAdminRealtimeRefresh';
 import { extractApiError, isLoopbackUrl } from '../../api/client';
 import { adminApi, type TablePayload } from '../../api/endpoints';
 import {
@@ -57,6 +58,8 @@ export function TablesPage({ restaurantName, serverBaseUrl }: TablesPageProps) {
   useEffect(() => {
     void loadTables();
   }, [loadTables]);
+
+  useAdminRealtimeRefresh(loadTables);
 
   const openCreate = () => {
     setEditing(null);
