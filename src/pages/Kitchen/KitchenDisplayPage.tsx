@@ -87,6 +87,7 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
   const knownOrderIdsRef = useRef(new Set<number>());
   const receivedOrderEventIdsRef = useRef(new Set<number>());
   const realtimeOrdersRef = useRef(new Map<number, OrderRecord>());
+  const orderStatusByIdRef = useRef(new Map<number, OrderStatus>());
 
   const [liveConnected, setLiveConnected] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
@@ -107,6 +108,7 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
 
       res.data.forEach((order) => {
         knownOrderIdsRef.current.add(order.id);
+        orderStatusByIdRef.current.set(order.id, order.status);
         realtimeOrdersRef.current.delete(order.id);
       });
 
@@ -159,12 +161,9 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
 
     const handleConnectionState = (state?: { current?: string }) => {
       const connected = (state?.current ?? pusherConnection?.state) === 'connected';
-      if (!connected) {
-        setLiveConnected(false);
-      } else {
-        // A connected socket is not enough; private-channel authorization must also succeed.
-        void loadOrders(filterRef.current);
-      }
+      // Do not fetch on raw socket connection: the private channel's subscribed
+      // callback below is the authoritative signal and performs one reconciliation.
+      if (!connected) setLiveConnected(false);
     };
 
     if (pusherConnection) {
@@ -194,6 +193,7 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
 
       const alreadyInQueue = knownOrderIdsRef.current.has(incoming.id);
       knownOrderIdsRef.current.add(incoming.id);
+      orderStatusByIdRef.current.set(incoming.id, incoming.status);
       realtimeOrdersRef.current.set(incoming.id, incoming);
 
       const currentFilter = filterRef.current;
@@ -220,20 +220,48 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
       }
     });
 
-    channel.listen('.order.status_updated', (payload: { order_id?: number; status?: OrderStatus }) => {
-      // Keep any not-yet-reconciled realtime order in sync with its new status.
-      if (payload?.order_id && payload.status) {
-        const pendingOrder = realtimeOrdersRef.current.get(payload.order_id);
-        if (pendingOrder) {
-          realtimeOrdersRef.current.set(payload.order_id, {
-            ...pendingOrder,
-            status: payload.status,
-          });
-        }
+    channel.listen('.order.status_updated', (payload: {
+      order_id?: number;
+      status?: OrderStatus;
+      cancel_reason?: string | null;
+    }) => {
+      if (!payload?.order_id || !payload.status) return;
+      const { order_id: orderId, status: nextStatus } = payload;
+      const previousStatus = orderStatusByIdRef.current.get(orderId);
+      if (previousStatus === nextStatus) return;
+
+      orderStatusByIdRef.current.set(orderId, nextStatus);
+      if (previousStatus) {
+        setCounts((prev) => ({
+          ...prev,
+          [previousStatus]: Math.max(0, prev[previousStatus] - 1),
+          [nextStatus]: prev[nextStatus] + 1,
+        }));
       }
 
-      // Refresh authoritative queue and counters immediately.
-      void loadOrders(filterRef.current);
+      const pendingOrder = realtimeOrdersRef.current.get(orderId);
+      if (pendingOrder) {
+        realtimeOrdersRef.current.set(orderId, {
+          ...pendingOrder,
+          status: nextStatus,
+          cancel_reason: payload.cancel_reason ?? pendingOrder.cancel_reason,
+        });
+      }
+
+      setOrders((prev) => prev.flatMap((order) => {
+        if (order.id !== orderId) return [order];
+        const updated = {
+          ...order,
+          status: nextStatus,
+          cancel_reason: payload.cancel_reason ?? order.cancel_reason,
+        };
+        const currentFilter = filterRef.current;
+        const visible = currentFilter === 'today' ||
+          (currentFilter === 'active'
+            ? nextStatus === 'new' || nextStatus === 'preparing' || nextStatus === 'ready'
+            : currentFilter === nextStatus);
+        return visible ? [updated] : [];
+      }));
     });
 
     return () => {
@@ -277,11 +305,22 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
   useEffect(() => {
     if (liveConnected) return;
 
+    // Low-frequency safety net only while realtime is unavailable.
+    // Skip background tabs to avoid unnecessary API/DB work.
     const intervalId = window.setInterval(() => {
-      void loadOrders(filterRef.current);
-    }, 3000);
+      if (document.visibilityState === 'visible') {
+        void loadOrders(filterRef.current);
+      }
+    }, 15000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') void loadOrders(filterRef.current);
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
 
-    return () => window.clearInterval(intervalId);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, [liveConnected, loadOrders]);
 
   const handleToggleSound = async () => {
@@ -315,8 +354,27 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
     setUpdatingId(order.id);
     setError(null);
     try {
-      await kitchenApi.updateStatus(order.id, nextStatus, reason);
-      await loadOrders(filter);
+      const updatedOrder = await kitchenApi.updateStatus(order.id, nextStatus, reason);
+      const previousStatus = orderStatusByIdRef.current.get(updatedOrder.id);
+      if (previousStatus !== updatedOrder.status) {
+        orderStatusByIdRef.current.set(updatedOrder.id, updatedOrder.status);
+        if (previousStatus) {
+          setCounts((prev) => ({
+            ...prev,
+            [previousStatus]: Math.max(0, prev[previousStatus] - 1),
+            [updatedOrder.status]: prev[updatedOrder.status] + 1,
+          }));
+        }
+        setOrders((prev) => prev.flatMap((current) => {
+          if (current.id !== updatedOrder.id) return [current];
+          const visible = filter === 'today' ||
+            (filter === 'active'
+              ? updatedOrder.status === 'new' || updatedOrder.status === 'preparing' || updatedOrder.status === 'ready'
+              : filter === updatedOrder.status);
+          return visible ? [updatedOrder] : [];
+        }));
+        realtimeOrdersRef.current.delete(updatedOrder.id);
+      }
     } catch (err) {
       setError(extractApiError(err));
     } finally {
