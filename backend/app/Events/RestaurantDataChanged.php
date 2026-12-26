@@ -6,22 +6,18 @@ use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
+use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
 
-/**
- * Lightweight invalidation event. Clients refetch authoritative API data;
- * no menu, staff, settings, or customer data is exposed in the broadcast.
- */
-class RestaurantDataChanged implements ShouldBroadcastNow
+class RestaurantDataChanged implements ShouldBroadcastNow, ShouldDispatchAfterCommit
 {
     use Dispatchable, InteractsWithSockets, SerializesModels;
 
     public function __construct(
-        public string $resource,
+        public string $entity,
         public string $action,
-        public bool $menuChanged = false,
-        public bool $tablesChanged = false,
+        public int|string|null $entityId,
     ) {}
 
     /** @return array<int, Channel> */
@@ -29,12 +25,8 @@ class RestaurantDataChanged implements ShouldBroadcastNow
     {
         $channels = [new PrivateChannel('admin.data')];
 
-        if ($this->menuChanged) {
-            $channels[] = new Channel('restaurant.menu');
-        }
-
-        if ($this->tablesChanged) {
-            $channels[] = new PrivateChannel('cashier.tables');
+        if (in_array($this->entity, ['category', 'menu_item', 'setting'], true)) {
+            $channels[] = new Channel('menu.updates');
         }
 
         return $channels;
@@ -42,15 +34,16 @@ class RestaurantDataChanged implements ShouldBroadcastNow
 
     public function broadcastAs(): string
     {
-        return 'restaurant.data.changed';
+        return 'restaurant.data_changed';
     }
 
-    /** @return array<string, string> */
+    /** @return array<string, mixed> */
     public function broadcastWith(): array
     {
         return [
-            'resource' => $this->resource,
+            'entity' => $this->entity,
             'action' => $this->action,
+            'id' => $this->entityId,
             'occurred_at' => now()->toIso8601String(),
         ];
     }
