@@ -10,7 +10,7 @@ class SettingSeeder extends Seeder
     public function run(): void
     {
         Setting::query()->firstOrCreate(
-            ['id' => 1],
+            [],
             [
                 'restaurant_name_ar' => (string) env('SEED_RESTAURANT_NAME_AR', 'مطعم الذوق الأصيل'),
                 'restaurant_name_en' => (string) env('SEED_RESTAURANT_NAME_EN', 'Authentic Taste Restaurant'),
