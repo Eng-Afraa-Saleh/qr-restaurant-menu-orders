@@ -3,6 +3,8 @@
 namespace App\Observers;
 
 use App\Events\RestaurantDataChanged;
+use App\Support\SafeBroadcast;
+use Illuminate\Support\Facades\DB;
 use App\Models\Category;
 use App\Models\Invoice;
 use App\Models\MenuItem;
