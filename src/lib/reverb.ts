@@ -59,7 +59,7 @@ export function createEchoClient(): Echo<'reverb'> | null {
   const scheme = getReverbScheme();
   const port = getReverbPort();
   const token = getAuthToken();
-  const apiBase = getApiBaseUrl().replace(/\\/api\\/v1\\/?$/, '');
+  const apiBase = getApiBaseUrl().replace(/\/api\/v1\/?$/, '');
 
   return new Echo({
     broadcaster: 'reverb',
