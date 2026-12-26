@@ -196,7 +196,18 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
       }
     });
 
-    channel.listen('.order.status_updated', () => {
+    channel.listen('.order.status_updated', (payload: { order_id?: number; status?: OrderStatus }) => {
+      // Keep any not-yet-reconciled realtime order in sync with its new status.
+      if (payload?.order_id && payload.status) {
+        const pendingOrder = realtimeOrdersRef.current.get(payload.order_id);
+        if (pendingOrder) {
+          realtimeOrdersRef.current.set(payload.order_id, {
+            ...pendingOrder,
+            status: payload.status,
+          });
+        }
+      }
+
       // Refresh authoritative queue and counters immediately.
       void loadOrders(filterRef.current);
     });
