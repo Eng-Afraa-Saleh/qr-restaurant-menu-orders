@@ -228,8 +228,14 @@ class OrderService
                 ]);
 
                 DB::afterCommit(function () use ($order): void {
-                    event(new OrderCreated($order));
-                    event(new CustomerOrderCreated($order));
+                    SafeBroadcast::run(
+                        fn () => event(new OrderCreated($order)),
+                        OrderCreated::class
+                    );
+                    SafeBroadcast::run(
+                        fn () => event(new CustomerOrderCreated($order)),
+                        CustomerOrderCreated::class
+                    );
                 });
 
                 return ['order' => $order, 'duplicate' => false];
