@@ -115,6 +115,9 @@ export function CustomerMenuPage({ qrToken }: CustomerMenuPageProps) {
     menuChannel.listen('.restaurant.data_changed', () => {
       void loadMenuAndSession();
     });
+    channel.listen('.customer.order_created', () => {
+      void refreshSession();
+    });
 
     const handleOnline = () => void loadMenuAndSession();
     window.addEventListener('online', handleOnline);
@@ -157,7 +160,7 @@ export function CustomerMenuPage({ qrToken }: CustomerMenuPageProps) {
       echo.leave('menu.updates');
       echo.disconnect();
     };
-  }, [qrToken, loadMenuAndSession]);
+  }, [qrToken, loadMenuAndSession, refreshSession]);
 
   const cartLines = useMemo(() => Object.values(cart), [cart]);
   const totalCartQty = useMemo(

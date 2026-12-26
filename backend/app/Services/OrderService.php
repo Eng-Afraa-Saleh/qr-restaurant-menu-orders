@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\OrderStatus;
 use App\Enums\SessionStatus;
+use App\Events\CustomerOrderCreated;
 use App\Events\OrderCreated;
 use App\Models\MenuItem;
 use App\Models\Order;
@@ -228,6 +229,7 @@ class OrderService
 
                 DB::afterCommit(function () use ($order): void {
                     event(new OrderCreated($order));
+                    event(new CustomerOrderCreated($order));
                 });
 
                 return ['order' => $order, 'duplicate' => false];
