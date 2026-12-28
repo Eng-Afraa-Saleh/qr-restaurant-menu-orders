@@ -41,18 +41,22 @@ export function OperationsOrdersPage({ cashierMode = false }: OperationsOrdersPa
 
   // New orders are pushed to this authenticated channel; no periodic list polling.
   useEffect(() => {
+    if (!cashierMode) {
+      // AdminShell already owns the manager's admin.data Reverb connection.
+      const handleOrdersChanged = () => void loadSessions();
+      window.addEventListener('operations:orders-changed', handleOrdersChanged);
+      return () => window.removeEventListener('operations:orders-changed', handleOrdersChanged);
+    }
+
     const echo = createEchoClient();
     if (!echo) return;
-    const channelName = cashierMode ? 'cashier.tables' : 'admin.data';
-    const channel = echo.private(channelName);
-    channel.listen('.order.created', () => {
-      void loadSessions();
-    });
+    const channel = echo.private('cashier.tables');
+    channel.listen('.order.created', () => void loadSessions());
     return () => {
-      echo.leave(channelName);
+      echo.leave('cashier.tables');
       echo.disconnect();
     };
-  }, [loadSessions]);
+  }, [cashierMode, loadSessions]);
 
   const currency = isArabic ? currencySymbols.symbol_ar : currencySymbols.symbol_en;
 
