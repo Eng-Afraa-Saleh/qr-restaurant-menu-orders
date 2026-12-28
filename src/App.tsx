@@ -14,6 +14,7 @@ import { TablesPage } from './pages/admin/TablesPage';
 import { KitchenDisplayPage } from './pages/Kitchen/KitchenDisplayPage';
 import { CustomerMenuPage } from './pages/customer/CustomerMenuPage';
 import { OperationsOrdersPage } from './pages/operations/OperationsOrdersPage';
+import { NoticeBanner, type NoticeState } from './components/ui/Overlays';
 import type { RestaurantSettings } from './types/api';
 
 function matchCustomerQrToken(pathname: string): string | null {
@@ -26,7 +27,9 @@ function AdminShell() {
   const { user } = useAuth();
   const [section, setSection] = useState<AdminSection>('categories');
   const [settings, setSettings] = useState<RestaurantSettings | null>(null);
-  const isArabic = useTranslation().i18n.language === 'ar';
+  const [realtimeNotice, setRealtimeNotice] = useState<NoticeState | null>(null);
+  const { t, i18n } = useTranslation();
+  const isArabic = i18n.language === 'ar';
 
   const handleSettingsUpdated = useCallback((next: RestaurantSettings) => {
     setSettings(next);
@@ -65,7 +68,7 @@ function AdminShell() {
     channel.listen('.order.status_updated', (payload: { status?: string; order_id?: number; order_number?: string; table_number?: string | number }) => {
       if (payload?.status !== 'preparing' || !payload.order_id) return;
       playPreparingChime();
-      window.dispatchEvent(new CustomEvent('operations:order-preparing', { detail: payload }));
+      setRealtimeNotice({ type: 'success', message: t('operations.preparingNotice', { table: payload.table_number ?? '—', order: payload.order_number ?? '' }) });
       window.dispatchEvent(new Event('operations:orders-changed'));
     });
 
@@ -77,7 +80,7 @@ function AdminShell() {
       echo.leave('admin.data');
       echo.disconnect();
     };
-  }, [user]);
+  }, [user, t]);
 
   useEffect(() => {
     if (user?.role !== 'manager') return;
@@ -105,6 +108,7 @@ function AdminShell() {
 
   return (
     <DashboardLayout activeSection={section} onSelectSection={setSection} restaurantName={restaurantName}>
+      <NoticeBanner notice={realtimeNotice} onDismiss={() => setRealtimeNotice(null)} />
       {section === 'kitchen' && <KitchenDisplayPage onBackToAdmin={() => setSection('categories')} />}
       {section === 'orders' && <OperationsOrdersPage />}
       {section === 'categories' && <CategoriesPage />}
