@@ -16,6 +16,7 @@ import { OrderTracker } from '../../components/customer/OrderTracker';
 import { NoticeBanner, type NoticeState } from '../../components/ui/Overlays';
 import { setAppLocale } from '../../i18n';
 import { createEchoClient } from '../../lib/reverb';
+import { playPreparingChime, unlockKitchenAudio } from '../../lib/soundAlert';
 import type {
   CustomerMenuResponse,
   CustomerSessionResponse,
@@ -60,6 +61,7 @@ export function CustomerMenuPage({ qrToken }: CustomerMenuPageProps) {
 
   // One stable UUID per cart draft prevents duplicate orders on rapid double-tap or network retry
   const pendingKeyRef = useRef<string | null>(null);
+  const preparingAlertsRef = useRef(new Set<number>());
 
   const resetPendingKey = () => {
     pendingKeyRef.current = null;
@@ -102,6 +104,27 @@ export function CustomerMenuPage({ qrToken }: CustomerMenuPageProps) {
     void loadMenuAndSession();
   }, [loadMenuAndSession]);
 
+  // Unlock browser audio after the guest's first interaction; alerts received earlier are queued.
+  useEffect(() => {
+    const unlockAudio = () => {
+      void unlockKitchenAudio().then((unlocked) => {
+        if (unlocked) {
+          window.removeEventListener('pointerdown', unlockAudio);
+          window.removeEventListener('keydown', unlockAudio);
+          window.removeEventListener('touchstart', unlockAudio);
+        }
+      });
+    };
+    window.addEventListener('pointerdown', unlockAudio);
+    window.addEventListener('keydown', unlockAudio);
+    window.addEventListener('touchstart', unlockAudio);
+    return () => {
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('keydown', unlockAudio);
+      window.removeEventListener('touchstart', unlockAudio);
+    };
+  }, []);
+
   // Real-time status updates from Kitchen Display via local Laravel Reverb
   useEffect(() => {
     if (qrToken.length !== 48) return;
@@ -133,6 +156,11 @@ export function CustomerMenuPage({ qrToken }: CustomerMenuPageProps) {
         updated_at?: string | null;
       }) => {
         if (!payload?.order_id) return;
+        if (payload.status === 'preparing' && !preparingAlertsRef.current.has(payload.order_id)) {
+          preparingAlertsRef.current.add(payload.order_id);
+          playPreparingChime();
+          setNotice({ type: 'success', message: t('customer.orderPreparingNotice') });
+        }
         setSessionData((prev) => {
           if (!prev) return prev;
           return {
