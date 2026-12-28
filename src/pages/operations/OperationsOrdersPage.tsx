@@ -19,12 +19,14 @@ export function OperationsOrdersPage({ cashierMode = false }: OperationsOrdersPa
   const [sessions, setSessions] = useState<TableSessionSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<NoticeState | null>(null);
+  const [currencySymbols, setCurrencySymbols] = useState({ symbol_ar: 'ر.س', symbol_en: 'SAR' });
 
   const loadSessions = useCallback(async (showLoading = false) => {
     if (showLoading) setLoading(true);
     try {
       const result = await operationsApi.getTableSessions();
       setSessions(result.data);
+      setCurrencySymbols(result.currency);
       setNotice(null);
     } catch (error) {
       setNotice({ type: 'error', message: extractApiError(error) });
@@ -52,7 +54,7 @@ export function OperationsOrdersPage({ cashierMode = false }: OperationsOrdersPa
     };
   }, [loadSessions]);
 
-  const currency = isArabic ? 'ر.س' : 'SAR';
+  const currency = isArabic ? currencySymbols.symbol_ar : currencySymbols.symbol_en;
 
   return (
     <div className="space-y-5">
