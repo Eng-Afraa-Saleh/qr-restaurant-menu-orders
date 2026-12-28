@@ -258,8 +258,8 @@ export const kitchenApi = {
 
 
 export const operationsApi = {
-  async getTableSessions(): Promise<{ data: TableSessionSummary[]; count: number }> {
-    const res = await apiClient.get<{ data: TableSessionSummary[]; count: number }>('/operations/table-sessions');
+  async getTableSessions(): Promise<{ data: TableSessionSummary[]; count: number; currency: { symbol_ar: string; symbol_en: string } }> {
+    const res = await apiClient.get<{ data: TableSessionSummary[]; count: number; currency: { symbol_ar: string; symbol_en: string } }>('/operations/table-sessions');
     return res.data;
   },
 };
