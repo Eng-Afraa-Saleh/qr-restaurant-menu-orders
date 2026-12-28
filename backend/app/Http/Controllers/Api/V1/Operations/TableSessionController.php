@@ -45,6 +45,10 @@ class TableSessionController extends Controller
                 'totals' => $this->calculateTotals($session, $setting),
             ])->values(),
             'count' => $sessions->count(),
+            'currency' => [
+                'symbol_ar' => $setting->currency_symbol_ar,
+                'symbol_en' => $setting->currency_symbol_en,
+            ],
         ]);
     }
 
