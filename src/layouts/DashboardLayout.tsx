@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import {
   ChefHat,
+  ClipboardList,
   FolderKanban,
   Globe,
   LogOut,
@@ -15,7 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { setAppLocale } from '../i18n';
 
-export type AdminSection = 'kitchen' | 'categories' | 'items' | 'tables' | 'staff' | 'settings';
+export type AdminSection = 'kitchen' | 'orders' | 'categories' | 'items' | 'tables' | 'staff' | 'settings';
 
 interface DashboardLayoutProps {
   activeSection: AdminSection;
@@ -26,6 +27,7 @@ interface DashboardLayoutProps {
 
 const NAV_ITEMS: Array<{ key: AdminSection; icon: typeof FolderKanban }> = [
   { key: 'kitchen', icon: ChefHat },
+  { key: 'orders', icon: ClipboardList },
   { key: 'categories', icon: FolderKanban },
   { key: 'items', icon: Utensils },
   { key: 'tables', icon: QrCode },
