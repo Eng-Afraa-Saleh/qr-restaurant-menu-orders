@@ -12,6 +12,7 @@ import { StaffPage } from './pages/admin/StaffPage';
 import { TablesPage } from './pages/admin/TablesPage';
 import { KitchenDisplayPage } from './pages/Kitchen/KitchenDisplayPage';
 import { CustomerMenuPage } from './pages/customer/CustomerMenuPage';
+import { OperationsOrdersPage } from './pages/operations/OperationsOrdersPage';
 import type { RestaurantSettings } from './types/api';
 
 function matchCustomerQrToken(pathname: string): string | null {
@@ -19,28 +20,6 @@ function matchCustomerQrToken(pathname: string): string | null {
   return match ? match[1] : null;
 }
 
-function CashierPendingPage() {
-  const { i18n } = useTranslation();
-  const { user, logout } = useAuth();
-  const isArabic = i18n.language === 'ar';
-
-  return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-canvas px-4 text-center text-ink">
-      <section className="w-full max-w-lg rounded-2xl border border-line bg-surface p-8">
-        <h1 className="text-xl font-bold">{isArabic ? 'مرحباً بك في نظام الكاشير' : 'Welcome to the cashier workspace'}</h1>
-        <p className="mt-3 text-sm leading-7 text-ink-muted">
-          {isArabic
-            ? 'تم تسجيل دخولك بنجاح. واجهة الفواتير والدفع قيد التطوير، ولم يتم تفعيل عمليات التحصيل بعد.'
-            : 'You are signed in. Invoice and payment workflows are still under development; payment collection is not enabled yet.'}
-        </p>
-        <p className="mt-2 text-xs text-ink-muted">{user?.name}</p>
-        <button type="button" onClick={() => void logout()} className="mt-6 h-10 rounded-lg bg-accent px-5 text-sm font-semibold text-white hover:bg-accent-hover">
-          {isArabic ? 'تسجيل الخروج' : 'Sign out'}
-        </button>
-      </section>
-    </main>
-  );
-}
 
 function AdminShell() {
   const { user } = useAuth();
@@ -91,7 +70,7 @@ function AdminShell() {
 
   if (!user) return <LoginPage />;
   if (user.role === 'kitchen') return <KitchenDisplayPage />;
-  if (user.role === 'cashier') return <CashierPendingPage />;
+  if (user.role === 'cashier') return <OperationsOrdersPage cashierMode />;
 
   const restaurantName = settings
     ? (isArabic ? settings.restaurant_name_ar : settings.restaurant_name_en)
@@ -103,6 +82,7 @@ function AdminShell() {
   return (
     <DashboardLayout activeSection={section} onSelectSection={setSection} restaurantName={restaurantName}>
       {section === 'kitchen' && <KitchenDisplayPage onBackToAdmin={() => setSection('categories')} />}
+      {section === 'orders' && <OperationsOrdersPage />}
       {section === 'categories' && <CategoriesPage />}
       {section === 'items' && <MenuItemsPage currencySymbol={currencySymbol} />}
       {section === 'tables' && <TablesPage restaurantName={restaurantName} serverBaseUrl={settings?.server_base_url ?? ''} />}
