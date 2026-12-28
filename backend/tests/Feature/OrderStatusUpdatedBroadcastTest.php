@@ -18,7 +18,6 @@ class OrderStatusUpdatedBroadcastTest extends TestCase
             'qr_token' => $token,
         ]);
         $order = new Order([
-            'id' => 41,
             'order_number' => 'ORD-TEST-0041',
             'table_id' => 12,
             'table_session_id' => 7,
@@ -49,7 +48,6 @@ class OrderStatusUpdatedBroadcastTest extends TestCase
             'qr_token' => 'invalid',
         ]);
         $order = new Order([
-            'id' => 42,
             'order_number' => 'ORD-TEST-0042',
             'table_id' => 13,
             'table_session_id' => 8,
