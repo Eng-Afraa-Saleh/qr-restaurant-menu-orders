@@ -41,12 +41,13 @@ export function OperationsOrdersPage({ cashierMode = false }: OperationsOrdersPa
   useEffect(() => {
     const echo = createEchoClient();
     if (!echo) return;
-    const channel = echo.private('cashier.tables');
+    const channelName = cashierMode ? 'cashier.tables' : 'admin.data';
+    const channel = echo.private(channelName);
     channel.listen('.order.created', () => {
       void loadSessions();
     });
     return () => {
-      echo.leave('cashier.tables');
+      echo.leave(channelName);
       echo.disconnect();
     };
   }, [loadSessions]);
