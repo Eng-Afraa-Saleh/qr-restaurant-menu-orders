@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { adminApi } from './api/endpoints';
 import { createEchoClient } from './lib/reverb';
+import { playPreparingChime, unlockKitchenAudio } from './lib/soundAlert';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { DashboardLayout, type AdminSection } from './layouts/DashboardLayout';
 import { LoginPage } from './pages/LoginPage';
@@ -33,6 +34,11 @@ function AdminShell() {
 
   useEffect(() => {
     if (user?.role !== 'manager') return;
+    // Browsers require a user gesture before Web Audio can play; queue alerts until unlocked.
+    const unlockAudio = () => { void unlockKitchenAudio(); };
+    window.addEventListener('pointerdown', unlockAudio);
+    window.addEventListener('keydown', unlockAudio);
+    window.addEventListener('touchstart', unlockAudio);
     const echo = createEchoClient();
     if (!echo) return;
 
@@ -47,12 +53,21 @@ function AdminShell() {
     channel.listen('.order.created', () => {
       window.dispatchEvent(new Event('operations:orders-changed'));
     });
+    channel.listen('.order.status_updated', (payload: { status?: string; order_id?: number; order_number?: string; table_number?: string | number }) => {
+      if (payload?.status !== 'preparing' || !payload.order_id) return;
+      playPreparingChime();
+      window.dispatchEvent(new CustomEvent('operations:order-preparing', { detail: payload }));
+      window.dispatchEvent(new Event('operations:orders-changed'));
+    });
 
     const handleOnline = () => notifyViews();
     window.addEventListener('online', handleOnline);
 
     return () => {
       window.removeEventListener('online', handleOnline);
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('keydown', unlockAudio);
+      window.removeEventListener('touchstart', unlockAudio);
       echo.leave('admin.data');
       echo.disconnect();
     };
