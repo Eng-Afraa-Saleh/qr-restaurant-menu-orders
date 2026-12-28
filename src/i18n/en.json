@@ -54,7 +54,8 @@
     "items": "Menu Items",
     "tables": "Tables & QR",
     "staff": "Staff",
-    "settings": "Settings"
+    "settings": "Settings",
+    "orders": "Orders & Open Tables"
   },
   "categories": {
     "title": "Categories",
@@ -238,5 +239,18 @@
     "emptyTitle": "No orders in this view",
     "emptyDesc": "New orders from tables will appear here instantly with a sound chime.",
     "generalNotes": "Order Notes"
+  },
+  "operations": {
+    "title": "Open Tables & Orders",
+    "description": "Track active table sessions and confirmed orders with item and price details.",
+    "openTables": "Open tables",
+    "emptyTitle": "No open tables",
+    "emptyDescription": "A table appears here automatically after its first confirmed QR order.",
+    "table": "Table",
+    "seats": "Seats: {{count}}",
+    "session": "Session",
+    "open": "Open",
+    "ordersCount": "Orders: {{count}}",
+    "sessionTotal": "Session total"
   }
 }
