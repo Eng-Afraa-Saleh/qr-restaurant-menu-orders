@@ -31,6 +31,7 @@ class OrderCreated implements ShouldBroadcastNow
         return [
             new PrivateChannel('kitchen.orders'),
             new PrivateChannel('cashier.tables'),
+            new PrivateChannel('admin.data'),
         ];
     }
 
