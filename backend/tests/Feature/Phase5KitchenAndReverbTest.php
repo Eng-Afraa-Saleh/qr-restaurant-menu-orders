@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
+use App\Events\CustomerOrderCreated;
 use App\Events\OrderCreated;
 use App\Events\OrderStatusUpdated;
 use App\Models\Category;
@@ -76,10 +77,11 @@ class Phase5KitchenAndReverbTest extends TestCase
 
     public function test_kitchen_can_progress_order_and_broadcast_events(): void
     {
-        Event::fake([OrderCreated::class, OrderStatusUpdated::class]);
+        Event::fake([OrderCreated::class, CustomerOrderCreated::class, OrderStatusUpdated::class]);
 
         $orderId = $this->createSampleOrder();
         Event::assertDispatched(OrderCreated::class);
+        Event::assertDispatched(CustomerOrderCreated::class);
 
         $kitchen = $this->createUser(UserRole::Kitchen);
         Sanctum::actingAs($kitchen);

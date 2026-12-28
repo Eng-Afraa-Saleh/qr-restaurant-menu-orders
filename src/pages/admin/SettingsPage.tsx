@@ -37,8 +37,19 @@ export function SettingsPage({ onSettingsUpdated }: SettingsPageProps) {
       .finally(() => {
         if (active) setLoading(false);
       });
+    const refreshSettings = () => {
+      void adminApi.getSettings().then((data) => {
+        if (!active) return;
+        const { id: _id, updated_at: _updated, ...rest } = data;
+        setForm(rest);
+        onSettingsUpdated(data);
+      }).catch(() => undefined);
+    };
+    window.addEventListener('restaurant:data-changed', refreshSettings);
+
     return () => {
       active = false;
+      window.removeEventListener('restaurant:data-changed', refreshSettings);
     };
   }, [onSettingsUpdated]);
 

@@ -37,7 +37,7 @@ return [
                 'allowed_origins' => (static function (): array {
                     $origins = array_values(array_filter(array_map(
                         static fn (string $origin): string => rtrim(trim($origin), '/'),
-                        explode(',', (string) env('CORS_ALLOWED_ORIGINS', 'http://localhost:5173,http://127.0.0.1:5173'))
+                        explode(',', (string) env('CORS_ALLOWED_ORIGINS', 'http://localhost:3000,http://127.0.0.1:3000'))
                     )));
 
                     $frontendUrl = trim((string) env('FRONTEND_URL', ''));

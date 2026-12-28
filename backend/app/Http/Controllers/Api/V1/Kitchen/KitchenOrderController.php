@@ -9,6 +9,7 @@ use App\Http\Requests\Kitchen\UpdateOrderStatusRequest;
 use App\Http\Resources\OrderResource;
 use App\Models\Order;
 use App\Models\OrderStatusLog;
+use App\Support\SafeBroadcast;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -131,7 +132,10 @@ class KitchenOrderController extends Controller
             ]);
 
             DB::afterCommit(function () use ($locked): void {
-                event(new OrderStatusUpdated($locked));
+                SafeBroadcast::run(
+                    fn () => event(new OrderStatusUpdated($locked)),
+                    OrderStatusUpdated::class
+                );
             });
 
             return $locked;

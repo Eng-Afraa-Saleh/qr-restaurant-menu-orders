@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\OrderStatus;
 use App\Enums\SessionStatus;
+use App\Events\CustomerOrderCreated;
 use App\Events\OrderCreated;
 use App\Models\MenuItem;
 use App\Models\Order;
@@ -12,6 +13,7 @@ use App\Models\OrderStatusLog;
 use App\Models\RestaurantTable;
 use App\Models\Setting;
 use App\Models\TableSession;
+use App\Support\SafeBroadcast;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -227,7 +229,14 @@ class OrderService
                 ]);
 
                 DB::afterCommit(function () use ($order): void {
-                    event(new OrderCreated($order));
+                    SafeBroadcast::run(
+                        fn () => event(new OrderCreated($order)),
+                        OrderCreated::class
+                    );
+                    SafeBroadcast::run(
+                        fn () => event(new CustomerOrderCreated($order)),
+                        CustomerOrderCreated::class
+                    );
                 });
 
                 return ['order' => $order, 'duplicate' => false];

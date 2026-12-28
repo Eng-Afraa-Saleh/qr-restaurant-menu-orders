@@ -30,6 +30,7 @@ class OrderStatusUpdated implements ShouldBroadcastNow
         $channels = [
             new PrivateChannel('kitchen.orders'),
             new PrivateChannel('cashier.tables'),
+            new PrivateChannel('admin.data'),
         ];
 
         $qrToken = $this->order->table?->qr_token;

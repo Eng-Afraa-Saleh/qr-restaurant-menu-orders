@@ -17,7 +17,12 @@ import { kitchenApi, type KitchenOrdersResponse } from '../../api/endpoints';
 import { useAuth } from '../../context/AuthContext';
 import { setAppLocale } from '../../i18n';
 import { createEchoClient } from '../../lib/reverb';
-import { playNewOrderChime, unlockKitchenAudio } from '../../lib/soundAlert';
+import {
+  getKitchenSoundPreference,
+  playNewOrderChime,
+  setKitchenSoundPreference,
+  unlockKitchenAudio,
+} from '../../lib/soundAlert';
 import type { OrderRecord, OrderStatus } from '../../types/api';
 
 type KitchenFilter = 'active' | 'today' | OrderStatus;
@@ -72,9 +77,17 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
   const [updatingId, setUpdatingId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(getKitchenSoundPreference);
   const soundEnabledRef = useRef(false);
   soundEnabledRef.current = soundEnabled;
+
+  // Keep the active filter available to stable realtime callbacks.
+  const filterRef = useRef(filter);
+  filterRef.current = filter;
+  const knownOrderIdsRef = useRef(new Set<number>());
+  const receivedOrderEventIdsRef = useRef(new Set<number>());
+  const realtimeOrdersRef = useRef(new Map<number, OrderRecord>());
+  const orderStatusByIdRef = useRef(new Map<number, OrderStatus>());
 
   const [liveConnected, setLiveConnected] = useState(false);
   const [nowTick, setNowTick] = useState(() => Date.now());
@@ -82,7 +95,7 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
   const [cancelTarget, setCancelTarget] = useState<OrderRecord | null>(null);
   const [cancelReason, setCancelReason] = useState('');
 
-  const loadOrders = useCallback(async (targetFilter: KitchenFilter = filter) => {
+  const loadOrders = useCallback(async (targetFilter: KitchenFilter = filterRef.current) => {
     setLoading(true);
     setError(null);
     try {
@@ -91,14 +104,31 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
           ? { scope: targetFilter }
           : { status: targetFilter };
       const res = await kitchenApi.getOrders(params);
-      setOrders(res.data);
+      const fetchedIds = new Set(res.data.map((order) => order.id));
+
+      res.data.forEach((order) => {
+        knownOrderIdsRef.current.add(order.id);
+        orderStatusByIdRef.current.set(order.id, order.status);
+        realtimeOrdersRef.current.delete(order.id);
+      });
+
+      const pendingRealtimeOrders = Array.from(realtimeOrdersRef.current.values()).filter((order) => {
+        if (fetchedIds.has(order.id)) return false;
+        if (targetFilter === 'today') return true;
+        if (targetFilter === 'active') {
+          return order.status === 'new' || order.status === 'preparing' || order.status === 'ready';
+        }
+        return order.status === targetFilter;
+      });
+
+      setOrders([...pendingRealtimeOrders, ...res.data]);
       setCounts(res.counts);
     } catch (err) {
       setError(extractApiError(err));
     } finally {
       setLoading(false);
     }
-  }, [filter]);
+  }, []);
 
   useEffect(() => {
     void loadOrders(filter);
@@ -110,7 +140,8 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
     return () => window.clearInterval(interval);
   }, []);
 
-  // Connect to local Laravel Reverb WebSocket private channel
+  // Connect to local Laravel Reverb WebSocket private channel.
+  // The authoritative API queue is reconciled on every successful reconnect.
   useEffect(() => {
     const echo = createEchoClient();
     if (!echo) {
@@ -121,69 +152,187 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
     const pusherConnection = (echo.connector as unknown as {
       pusher?: {
         connection?: {
-          bind: (event: string, cb: () => void) => void;
+          bind: (event: string, cb: (state?: { current?: string }) => void) => void;
+          unbind?: (event: string, cb: (state?: { current?: string }) => void) => void;
           state?: string;
         };
       };
     }).pusher?.connection;
 
+    const handleConnectionState = (state?: { current?: string }) => {
+      const connected = (state?.current ?? pusherConnection?.state) === 'connected';
+      // Do not fetch on raw socket connection: the private channel's subscribed
+      // callback below is the authoritative signal and performs one reconciliation.
+      if (!connected) setLiveConnected(false);
+    };
+
     if (pusherConnection) {
-      setLiveConnected(pusherConnection.state === 'connected');
-      pusherConnection.bind('connected', () => {
-        setLiveConnected(true);
-        // Full resync on reconnect to prevent missed updates during Wi-Fi blips
-        void loadOrders(filter);
-      });
-      pusherConnection.bind('disconnected', () => setLiveConnected(false));
-      pusherConnection.bind('error', () => setLiveConnected(false));
+      pusherConnection.bind('state_change', handleConnectionState);
+      handleConnectionState({ current: pusherConnection.state });
     }
 
     const channel = echo.private('kitchen.orders');
+
+    channel.subscribed(() => {
+      setLiveConnected(true);
+      // Reconcile orders submitted while this screen was disconnected.
+      void loadOrders(filterRef.current);
+    });
+    channel.error(() => {
+      setLiveConnected(false);
+    });
 
     channel.listen('.order.created', (payload: { order?: OrderRecord }) => {
       if (!payload?.order) return;
       const incoming = payload.order;
 
-      setOrders((prev) => {
-        // Idempotent merge: ignore duplicate event deliveries
-        if (prev.some((o) => o.id === incoming.id)) {
-          return prev;
-        }
-        if (filter === 'active' || filter === 'today' || filter === incoming.status) {
-          return [incoming, ...prev];
-        }
-        return prev;
-      });
+      // Deduplicate event deliveries separately from API-loaded orders. An order
+      // can arrive in the initial API response while its realtime event is in flight.
+      if (receivedOrderEventIdsRef.current.has(incoming.id)) return;
+      receivedOrderEventIdsRef.current.add(incoming.id);
 
-      setCounts((prev) => ({
-        ...prev,
-        new: prev.new + 1,
-      }));
+      const alreadyInQueue = knownOrderIdsRef.current.has(incoming.id);
+      knownOrderIdsRef.current.add(incoming.id);
+      orderStatusByIdRef.current.set(incoming.id, incoming.status);
+      realtimeOrdersRef.current.set(incoming.id, incoming);
+
+      const currentFilter = filterRef.current;
+      if (
+        currentFilter === 'today' ||
+        currentFilter === 'active' ||
+        currentFilter === incoming.status
+      ) {
+        setOrders((prev) => (
+          prev.some((order) => order.id === incoming.id) ? prev : [incoming, ...prev]
+        ));
+      }
+
+      // API counts may already include the order if its response raced the event.
+      if (!alreadyInQueue) {
+        setCounts((prev) => ({
+          ...prev,
+          new: prev.new + 1,
+        }));
+      }
 
       if (soundEnabledRef.current) {
         playNewOrderChime();
       }
     });
 
-    channel.listen('.order.status_updated', () => {
-      // Refresh authoritative queue and counters immediately
-      void loadOrders(filter);
+    channel.listen('.order.status_updated', (payload: {
+      order_id?: number;
+      status?: OrderStatus;
+      cancel_reason?: string | null;
+    }) => {
+      if (!payload?.order_id || !payload.status) return;
+      const { order_id: orderId, status: nextStatus } = payload;
+      const previousStatus = orderStatusByIdRef.current.get(orderId);
+      if (previousStatus === nextStatus) return;
+
+      orderStatusByIdRef.current.set(orderId, nextStatus);
+      if (previousStatus) {
+        setCounts((prev) => ({
+          ...prev,
+          [previousStatus]: Math.max(0, prev[previousStatus] - 1),
+          [nextStatus]: prev[nextStatus] + 1,
+        }));
+      }
+
+      const pendingOrder = realtimeOrdersRef.current.get(orderId);
+      if (pendingOrder) {
+        realtimeOrdersRef.current.set(orderId, {
+          ...pendingOrder,
+          status: nextStatus,
+          cancel_reason: payload.cancel_reason ?? pendingOrder.cancel_reason,
+        });
+      }
+
+      setOrders((prev) => prev.flatMap((order) => {
+        if (order.id !== orderId) return [order];
+        const updated = {
+          ...order,
+          status: nextStatus,
+          cancel_reason: payload.cancel_reason ?? order.cancel_reason,
+        };
+        const currentFilter = filterRef.current;
+        const visible = currentFilter === 'today' ||
+          (currentFilter === 'active'
+            ? nextStatus === 'new' || nextStatus === 'preparing' || nextStatus === 'ready'
+            : currentFilter === nextStatus);
+        return visible ? [updated] : [];
+      }));
     });
 
     return () => {
-      echo.leave('private-kitchen.orders');
+      pusherConnection?.unbind?.('state_change', handleConnectionState);
+      echo.leave('kitchen.orders');
       echo.disconnect();
     };
-  }, [filter, loadOrders]);
+  }, [loadOrders]);
+
+  // Persist the opt-in. After a reload, browsers require the first user gesture
+  // before Web Audio can resume; queue any incoming chime until that happens.
+  useEffect(() => {
+    if (!soundEnabled) return;
+
+    let active = true;
+    const tryUnlock = () => {
+      void unlockKitchenAudio().then((unlocked) => {
+        if (unlocked && active) {
+          window.removeEventListener('pointerdown', tryUnlock);
+          window.removeEventListener('keydown', tryUnlock);
+          window.removeEventListener('touchstart', tryUnlock);
+        }
+      });
+    };
+
+    tryUnlock();
+    window.addEventListener('pointerdown', tryUnlock);
+    window.addEventListener('keydown', tryUnlock);
+    window.addEventListener('touchstart', tryUnlock);
+
+    return () => {
+      active = false;
+      window.removeEventListener('pointerdown', tryUnlock);
+      window.removeEventListener('keydown', tryUnlock);
+      window.removeEventListener('touchstart', tryUnlock);
+    };
+  }, [soundEnabled]);
+
+  // Keep the kitchen queue current when Reverb is unavailable or its private
+  // channel cannot be authorized. WebSocket delivery remains the primary path.
+  useEffect(() => {
+    if (liveConnected) return;
+
+    // Low-frequency safety net only while realtime is unavailable.
+    // Skip background tabs to avoid unnecessary API/DB work.
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void loadOrders(filterRef.current);
+      }
+    }, 15000);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') void loadOrders(filterRef.current);
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [liveConnected, loadOrders]);
 
   const handleToggleSound = async () => {
     if (!soundEnabled) {
       const unlocked = await unlockKitchenAudio();
       if (unlocked) {
+        setKitchenSoundPreference(true);
         setSoundEnabled(true);
         playNewOrderChime();
       }
     } else {
+      setKitchenSoundPreference(false);
       setSoundEnabled(false);
     }
   };
@@ -191,6 +340,7 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
   const handleTestSound = async () => {
     const unlocked = await unlockKitchenAudio();
     if (unlocked) {
+      setKitchenSoundPreference(true);
       setSoundEnabled(true);
       playNewOrderChime();
     }
@@ -204,8 +354,27 @@ export function KitchenDisplayPage({ onBackToAdmin }: KitchenDisplayPageProps) {
     setUpdatingId(order.id);
     setError(null);
     try {
-      await kitchenApi.updateStatus(order.id, nextStatus, reason);
-      await loadOrders(filter);
+      const updatedOrder = await kitchenApi.updateStatus(order.id, nextStatus, reason);
+      const previousStatus = orderStatusByIdRef.current.get(updatedOrder.id);
+      if (previousStatus !== updatedOrder.status) {
+        orderStatusByIdRef.current.set(updatedOrder.id, updatedOrder.status);
+        if (previousStatus) {
+          setCounts((prev) => ({
+            ...prev,
+            [previousStatus]: Math.max(0, prev[previousStatus] - 1),
+            [updatedOrder.status]: prev[updatedOrder.status] + 1,
+          }));
+        }
+        setOrders((prev) => prev.flatMap((current) => {
+          if (current.id !== updatedOrder.id) return [current];
+          const visible = filter === 'today' ||
+            (filter === 'active'
+              ? updatedOrder.status === 'new' || updatedOrder.status === 'preparing' || updatedOrder.status === 'ready'
+              : filter === updatedOrder.status);
+          return visible ? [updatedOrder] : [];
+        }));
+        realtimeOrdersRef.current.delete(updatedOrder.id);
+      }
     } catch (err) {
       setError(extractApiError(err));
     } finally {

@@ -9,6 +9,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\Customer\MenuController as CustomerMenuController;
 use App\Http\Controllers\Api\V1\Customer\OrderController as CustomerOrderController;
 use App\Http\Controllers\Api\V1\Kitchen\KitchenOrderController;
+use App\Http\Controllers\Api\V1\Operations\TableSessionController;
 use App\Models\Setting;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -63,6 +64,13 @@ Route::prefix('v1')->group(function (): void {
 
             Route::get('/orders', [KitchenOrderController::class, 'index']);
             Route::patch('/orders/{order}/status', [KitchenOrderController::class, 'updateStatus']);
+        });
+
+    // Shared table/order visibility for managers and cashiers.
+    Route::middleware(['auth:sanctum', 'role:cashier,manager'])
+        ->prefix('operations')
+        ->group(function (): void {
+            Route::get('/table-sessions', [TableSessionController::class, 'index']);
         });
 
     // Cashier scope (expanded in Phase 6)

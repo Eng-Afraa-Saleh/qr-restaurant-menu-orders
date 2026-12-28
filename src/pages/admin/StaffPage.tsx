@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useAdminRealtimeRefresh } from '../../hooks/useAdminRealtimeRefresh';
 import { extractApiError } from '../../api/client';
 import { adminApi, type StaffPayload } from '../../api/endpoints';
 import {
@@ -60,6 +61,8 @@ export function StaffPage() {
     }, 200);
     return () => window.clearTimeout(timer);
   }, [loadStaff]);
+
+  useAdminRealtimeRefresh(loadStaff);
 
   const openCreate = () => {
     setEditing(null);

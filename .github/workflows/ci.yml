@@ -1,0 +1,59 @@
+name: Project CI
+
+on:
+  push:
+    branches:
+      - main
+      - maintenance/**
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend lint and build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: TypeScript checks
+        run: npm run lint
+      - name: Production build
+        run: npm run build
+
+  backend:
+    name: Laravel tests
+    runs-on: ubuntu-latest
+    env:
+      # CI validates event registration without requiring live Reverb credentials.
+      BROADCAST_CONNECTION: log
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: ctype, curl, dom, fileinfo, mbstring, pdo, pdo_sqlite, sqlite3, xml
+          coverage: none
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-progress --no-interaction
+      - name: Prepare Laravel environment
+        run: cp .env.example .env
+      - name: Generate application key
+        run: php artisan key:generate --force
+      - name: Run Laravel tests
+        run: php artisan test

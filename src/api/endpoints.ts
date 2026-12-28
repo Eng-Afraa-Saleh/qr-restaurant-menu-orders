@@ -8,6 +8,7 @@ import type {
   RestaurantSettings,
   RestaurantTable,
   StaffUser,
+  TableSessionSummary,
   UserRole,
 } from '../types/api';
 
@@ -252,5 +253,13 @@ export const kitchenApi = {
       cancel_reason: cancelReason || null,
     });
     return res.data.data;
+  },
+};
+
+
+export const operationsApi = {
+  async getTableSessions(): Promise<{ data: TableSessionSummary[]; count: number; currency: { symbol_ar: string; symbol_en: string } }> {
+    const res = await apiClient.get<{ data: TableSessionSummary[]; count: number; currency: { symbol_ar: string; symbol_en: string } }>('/operations/table-sessions');
+    return res.data;
   },
 };

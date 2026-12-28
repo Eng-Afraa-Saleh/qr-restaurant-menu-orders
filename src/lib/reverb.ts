@@ -59,6 +59,7 @@ export function createEchoClient(): Echo<'reverb'> | null {
   const scheme = getReverbScheme();
   const port = getReverbPort();
   const token = getAuthToken();
+  const apiBase = getApiBaseUrl().replace(/\/api\/v1\/?$/, '');
 
   return new Echo({
     broadcaster: 'reverb',
@@ -68,7 +69,7 @@ export function createEchoClient(): Echo<'reverb'> | null {
     wssPort: port,
     forceTLS: scheme === 'https',
     enabledTransports: ['ws', 'wss'],
-    authEndpoint: `${getApiBaseUrl()}/broadcasting/auth`,
+    authEndpoint: `${apiBase}/api/broadcasting/auth`,
     auth: {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     },
