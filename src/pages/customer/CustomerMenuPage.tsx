@@ -188,7 +188,7 @@ export function CustomerMenuPage({ qrToken }: CustomerMenuPageProps) {
       echo.leave('menu.updates');
       echo.disconnect();
     };
-  }, [qrToken, loadMenuAndSession, refreshSession]);
+  }, [qrToken, loadMenuAndSession, refreshSession, t]);
 
   const cartLines = useMemo(() => Object.values(cart), [cart]);
   const totalCartQty = useMemo(
