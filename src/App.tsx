@@ -39,6 +39,15 @@ function AdminShell() {
     window.addEventListener('pointerdown', unlockAudio);
     window.addEventListener('keydown', unlockAudio);
     window.addEventListener('touchstart', unlockAudio);
+    return () => {
+      window.removeEventListener('pointerdown', unlockAudio);
+      window.removeEventListener('keydown', unlockAudio);
+      window.removeEventListener('touchstart', unlockAudio);
+    };
+  }, [user]);
+
+  useEffect(() => {
+    if (user?.role !== 'manager') return;
     const echo = createEchoClient();
     if (!echo) return;
 
@@ -65,9 +74,6 @@ function AdminShell() {
 
     return () => {
       window.removeEventListener('online', handleOnline);
-      window.removeEventListener('pointerdown', unlockAudio);
-      window.removeEventListener('keydown', unlockAudio);
-      window.removeEventListener('touchstart', unlockAudio);
       echo.leave('admin.data');
       echo.disconnect();
     };
