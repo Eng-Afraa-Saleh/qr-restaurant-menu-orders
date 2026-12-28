@@ -193,3 +193,20 @@ export interface CustomerSessionResponse {
   orders: OrderRecord[];
   totals: SessionTotals | null;
 }
+
+export interface TableSessionSummary {
+  id: number;
+  session_code: string;
+  status: 'open' | 'closed';
+  opened_at: string | null;
+  table: {
+    id: number;
+    table_number: string;
+    label_ar: string | null;
+    label_en: string | null;
+    seats_count: number;
+    is_active: boolean;
+  };
+  orders: OrderRecord[];
+  totals: SessionTotals;
+}
