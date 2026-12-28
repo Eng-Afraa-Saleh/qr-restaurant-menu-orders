@@ -4,18 +4,18 @@ namespace App\Http\Controllers\Api\V1\Operations;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\OrderResource;
-use App\Models\Order;
+use App\Models\Setting;
 use App\Models\TableSession;
-use App\Services\OrderService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class TableSessionController extends Controller
 {
-    public function index(Request $request, OrderService $orderService): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $this->authorize('viewAny', Order::class);
+        $this->authorize('viewAny', TableSession::class);
 
+        $setting = Setting::current();
         $sessions = TableSession::query()
             ->open()
             ->with([
@@ -42,9 +42,46 @@ class TableSessionController extends Controller
                     'is_active' => $session->table->is_active,
                 ],
                 'orders' => OrderResource::collection($session->orders)->resolve(),
-                'totals' => $orderService->calculateSessionTotals($session),
+                'totals' => $this->calculateTotals($session, $setting),
             ])->values(),
             'count' => $sessions->count(),
         ]);
+    }
+
+    /**
+     * Calculate totals from eager-loaded orders to avoid per-table SQL queries.
+     *
+     * @return array<string, float>
+     */
+    private function calculateTotals(TableSession $session, Setting $setting): array
+    {
+        // Enum casts are objects; compare explicitly for reliable filtering.
+        $activeOrders = $session->orders->filter(
+            fn ($order): bool => $order->status->value !== 'cancelled'
+        );
+
+        $subtotalCents = (int) round($activeOrders->sum(
+            fn ($order): float => (float) $order->items_subtotal * 100
+        ));
+
+        $waterCents = ($activeOrders->isNotEmpty() && $session->water_tissues_charged)
+            ? (int) round((float) $session->water_tissues_price_snapshot * 100)
+            : 0;
+
+        $taxRate = $setting->tax_enabled ? (float) $setting->tax_rate : 0.0;
+        $serviceRate = $setting->service_charge_enabled ? (float) $setting->service_charge_rate : 0.0;
+        $taxableCents = $subtotalCents + $waterCents;
+        $taxCents = (int) round($taxableCents * $taxRate / 100);
+        $serviceCents = (int) round($taxableCents * $serviceRate / 100);
+
+        return [
+            'items_subtotal' => $subtotalCents / 100,
+            'water_tissues_amount' => $waterCents / 100,
+            'tax_rate' => $taxRate,
+            'tax_amount' => $taxCents / 100,
+            'service_charge_rate' => $serviceRate,
+            'service_charge_amount' => $serviceCents / 100,
+            'grand_total' => ($taxableCents + $taxCents + $serviceCents) / 100,
+        ];
     }
 }
