@@ -44,6 +44,9 @@ function AdminShell() {
       }
     };
     channel.listen('.restaurant.data_changed', notifyViews);
+    channel.listen('.order.created', () => {
+      window.dispatchEvent(new Event('operations:orders-changed'));
+    });
 
     const handleOnline = () => notifyViews();
     window.addEventListener('online', handleOnline);
