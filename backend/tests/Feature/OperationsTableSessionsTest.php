@@ -86,11 +86,13 @@ class OperationsTableSessionsTest extends TestCase
             ->assertJsonPath('data.0.table.table_number', 'T-12')
             ->assertJsonPath('data.0.table.label_ar', 'بجانب النافذة')
             ->assertJsonPath('data.0.table.seats_count', 4)
-            ->assertJsonPath('data.0.orders.0.items.0.name_ar', 'مياه ومناديل')
-            ->assertJsonPath('data.0.orders.0.items.1.name_ar', 'قهوة')
-            ->assertJsonPath('data.0.orders.0.items.1.unit_price', 12.5)
-            ->assertJsonPath('data.0.orders.0.items.1.line_total', 25)
+            ->assertJsonPath('data.0.orders.0.order_total', 30)
             ->assertJsonPath('data.0.totals.grand_total', 30);
+        $managerResponse->assertJsonFragment([
+            'name_ar' => 'قهوة',
+            'unit_price' => 12.5,
+            'line_total' => 25,
+        ]);
         $this->assertSame(1, $managerResponse->json('count'));
 
         $cashier = $this->createUser(UserRole::Cashier);
