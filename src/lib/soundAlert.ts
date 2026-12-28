@@ -80,3 +80,8 @@ export function playNewOrderChime(): void {
   }
   playChime(ctx);
 }
+
+// Short realtime notification tone used when an order enters preparation.
+export function playPreparingChime(): void {
+  playNewOrderChime();
+}
