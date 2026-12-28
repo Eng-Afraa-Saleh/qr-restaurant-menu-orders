@@ -1,14 +1,14 @@
 <?php
 
-namespace App\\Http\\Controllers\\Api\\V1\\Operations;
+namespace App\Http\Controllers\Api\V1\Operations;
 
-use App\\Http\\Controllers\\Controller;
-use App\\Http\\Resources\\OrderResource;
-use App\\Models\\Order;
-use App\\Models\\TableSession;
-use App\\Services\\OrderService;
-use Illuminate\\Http\\JsonResponse;
-use Illuminate\\Http\\Request;
+use App\Http\Controllers\Controller;
+use App\Http\Resources\OrderResource;
+use App\Models\Order;
+use App\Models\TableSession;
+use App\Services\OrderService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class TableSessionController extends Controller
 {
