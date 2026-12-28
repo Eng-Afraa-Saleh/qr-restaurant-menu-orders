@@ -41,17 +41,6 @@ export function OperationsOrdersPage({ cashierMode = false }: OperationsOrdersPa
 
   // New orders are pushed to this authenticated channel; no periodic list polling.
   useEffect(() => {
-    if (cashierMode) return;
-    const handlePreparing = (event: Event) => {
-      const payload = (event as CustomEvent<{ table_number?: string | number; order_number?: string }>).detail;
-      setNotice({ type: 'success', message: t('operations.preparingNotice', { table: payload?.table_number ?? '—', order: payload?.order_number ?? '' }) });
-      void loadSessions();
-    };
-    window.addEventListener('operations:order-preparing', handlePreparing);
-    return () => window.removeEventListener('operations:order-preparing', handlePreparing);
-  }, [cashierMode, loadSessions, t]);
-
-  useEffect(() => {
     if (!cashierMode) {
       // AdminShell already owns the manager's admin.data Reverb connection.
       const handleOrdersChanged = () => void loadSessions();
