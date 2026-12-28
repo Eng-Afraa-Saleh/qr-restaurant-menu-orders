@@ -203,6 +203,7 @@
     "orderNumber": "رقم الطلب",
     "sessionCode": "الجلسة",
     "sessionTotal": "إجمالي الجلسة الحالية",
+    "orderPreparingNotice": "بدأ المطبخ بتحضير طلبك الآن.",
     "cancelReason": "سبب الإلغاء",
     "invalidTableTitle": "رابط الطاولة غير صالح",
     "invalidTableDesc": "تعذر التحقق من رمز QR. يرجى مسح الرمز الموجود على طاولتك مرة أخرى أو طلب المساعدة من الموظف.",
@@ -251,6 +252,7 @@
     "session": "الجلسة",
     "open": "مفتوحة",
     "ordersCount": "عدد الطلبات: {{count}}",
-    "sessionTotal": "إجمالي الجلسة"
+    "sessionTotal": "إجمالي الجلسة",
+    "preparingNotice": "بدأ تحضير الطلب {{order}} للطاولة {{table}}."
   }
 }
